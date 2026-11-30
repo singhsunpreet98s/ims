@@ -1,0 +1,20 @@
+[project]
+name = "ims"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Sunpreet", email = "singhsunpreet98s@gmail.com" }
+]
+requires-python = ">=3.14"
+dependencies = [
+    "aiomysql>=0.3.2",
+    "alembic>=1.20.1",
+    "bcrypt>=5.0.0",
+    "cryptography>=50.0.2",
+    "fastapi[standard]>=0.165.0",
+    "pydantic-settings>=2.16.3",
+    "pyjwt>=2.15.1",
+    "sqlalchemy[asyncio]>=2.1.9",
+    "uvicorn[standard]>=0.55.0",
+]
