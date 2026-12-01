@@ -1,0 +1,26 @@
+import { Navigate, Route, Routes } from "react-router-dom"
+import AppLayout from "@/components/layout/AppLayout"
+import { RequirePermission } from "@/components/shared"
+import { PERMISSIONS } from "@/lib/permissions"
+import Dashboard from "@/pages/Dashboard"
+import Inventory from "@/pages/Inventory"
+import Login from "@/pages/Login"
+import Products from "@/pages/Products"
+import Roles from "@/pages/Roles"
+import Users from "@/pages/Users"
+
+export default function App() {
+  return (
+    <Routes>
+      <Route path="/login" element={<Login />} />
+      <Route element={<AppLayout />}>
+        <Route index element={<Dashboard />} />
+        <Route path="products" element={<RequirePermission perm={PERMISSIONS.PRODUCT_READ}><Products /></RequirePermission>} />
+        <Route path="inventory" element={<RequirePermission perm={PERMISSIONS.INVENTORY_READ}><Inventory /></RequirePermission>} />
+        <Route path="users" element={<RequirePermission perm={PERMISSIONS.USER_READ}><Users /></RequirePermission>} />
+        <Route path="roles" element={<RequirePermission perm={PERMISSIONS.USER_READ}><Roles /></RequirePermission>} />
+      </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  )
+}
