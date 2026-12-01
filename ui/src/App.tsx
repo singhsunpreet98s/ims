@@ -6,6 +6,7 @@ import Dashboard from "@/pages/Dashboard"
 import Inventory from "@/pages/Inventory"
 import Login from "@/pages/Login"
 import Products from "@/pages/Products"
+import RoleEdit from "@/pages/RoleEdit"
 import Roles from "@/pages/Roles"
 import Users from "@/pages/Users"
 import Warehouses from "@/pages/Warehouses"
@@ -21,6 +22,7 @@ export default function App() {
         <Route path="warehouses" element={<RequirePermission perm={PERMISSIONS.WAREHOUSE_READ}><Warehouses /></RequirePermission>} />
         <Route path="users"element={<RequirePermission perm={PERMISSIONS.USER_READ}><Users /></RequirePermission>} />
         <Route path="roles" element={<RequirePermission perm={PERMISSIONS.USER_READ}><Roles /></RequirePermission>} />
+        <Route path="roles/:id" element={<RequirePermission perm={PERMISSIONS.USER_READ}><RoleEdit /></RequirePermission>} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

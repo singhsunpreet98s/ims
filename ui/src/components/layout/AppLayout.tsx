@@ -36,7 +36,7 @@ const NAV: { to: string; label: string; icon: typeof Package; perm?: Permission 
   { to: "/warehouses", label: "Warehouses", icon: Building2, perm: PERMISSIONS.WAREHOUSE_READ },
   { to: "/inventory", label: "Inventory", icon: Warehouse, perm: PERMISSIONS.INVENTORY_READ },
   { to: "/users", label: "Users", icon: Users, perm: PERMISSIONS.USER_READ },
-  { to: "/roles", label: "Roles & Permissions", icon: ShieldCheck, perm: PERMISSIONS.USER_READ },
+  { to: "/roles", label: "Roles", icon: ShieldCheck, perm: PERMISSIONS.USER_READ },
 ]
 
 export default function AppLayout() {

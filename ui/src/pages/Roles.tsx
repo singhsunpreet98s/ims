@@ -1,24 +1,25 @@
-import { Fragment, useState, type FormEvent } from "react"
-import { Plus, Lock } from "lucide-react"
+import { useState, type FormEvent } from "react"
+import { useNavigate } from "react-router-dom"
+import { Pencil, Plus } from "lucide-react"
 import { toast } from "sonner"
-import { useCreateRoleMutation, useGetRolesQuery, useSetRolePermissionsMutation } from "@/store/apiSlice"
-import type { Role } from "@/api/types"
+import { useCreateRoleMutation, useGetRolesQuery } from "@/store/apiSlice"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Checkbox } from "@/components/ui/checkbox"
+import { Card, CardContent } from "@/components/ui/card"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { PageHeader, TableSkeleton, errMsg } from "@/components/shared"
 import { useAuth } from "@/hooks/useAuth"
-import { ALL_PERMISSIONS, PERMISSION_META, PERMISSIONS, type Permission } from "@/lib/permissions"
+import { ALL_PERMISSIONS, PERMISSIONS } from "@/lib/permissions"
 
 function NewRoleDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
-  const [createRole, { isLoading: isPending }] = useCreateRoleMutation()
+  const navigate = useNavigate()
+  const [createRole, { isLoading }] = useCreateRoleMutation()
   const [name, setName] = useState("")
   const [desc, setDesc] = useState("")
+
   async function submit(e: FormEvent) {
     e.preventDefault()
     try {
@@ -27,17 +28,19 @@ function NewRoleDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o
       setName("")
       setDesc("")
       onOpenChange(false)
+      navigate(`/roles/${r.id}`)
     } catch (err) {
       toast.error(errMsg(err))
     }
   }
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <form onSubmit={submit} className="space-y-4">
           <DialogHeader>
             <DialogTitle>New role</DialogTitle>
-            <DialogDescription>New roles start with no permissions.</DialogDescription>
+            <DialogDescription>New roles start with no permissions; you'll set them next.</DialogDescription>
           </DialogHeader>
           <div className="space-y-2">
             <Label htmlFor="rn">Name</Label>
@@ -52,8 +55,8 @@ function NewRoleDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
-            <Button type="submit" disabled={isPending}>
-              Create role
+            <Button type="submit" disabled={isLoading}>
+              {isLoading ? "Creating…" : "Create role"}
             </Button>
           </DialogFooter>
         </form>
@@ -64,97 +67,70 @@ function NewRoleDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o
 
 export default function Roles() {
   const { can } = useAuth()
-  const canEdit = can(PERMISSIONS.USER_CREATE)
+  const navigate = useNavigate()
   const [open, setOpen] = useState(false)
-  const { data: roles, isLoading } = useGetRolesQuery()
-  const [setPermissions, { isLoading: saving }] = useSetRolePermissionsMutation()
-
-  async function toggle(role: Role, perm: Permission, on: boolean) {
-    const next = on ? [...role.permissions, perm] : role.permissions.filter((p) => p !== perm)
-    try {
-      await setPermissions({ id: role.id, permissions: next }).unwrap()
-    } catch (err) {
-      toast.error(errMsg(err))
-    }
-  }
-
-  const groups = ALL_PERMISSIONS.reduce<Record<string, Permission[]>>((acc, p) => {
-    ;(acc[PERMISSION_META[p].group] ??= []).push(p)
-    return acc
-  }, {})
+  const { data: roles, isLoading, error } = useGetRolesQuery()
 
   return (
     <>
       <PageHeader
-        title="Roles & Permissions"
-        description="Control what each role can see and do."
+        title="Roles"
+        description="Roles decide what each user can see and do."
         actions={
-          canEdit && (
+          can(PERMISSIONS.USER_CREATE) && (
             <Button onClick={() => setOpen(true)}>
-              <Plus /> New role
+              <Plus /> Add role
             </Button>
           )
         }
       />
       <Card>
-        <CardHeader>
-          <CardTitle>Permission matrix</CardTitle>
-          <CardDescription>
-            {canEdit ? "Changes save instantly." : "Read-only — you need the “Create users & roles” permission to edit."}
-          </CardDescription>
-        </CardHeader>
         <CardContent>
           {isLoading ? (
-            <TableSkeleton rows={4} />
+            <TableSkeleton rows={3} />
+          ) : error ? (
+            <p className="text-sm text-destructive">{errMsg(error)}</p>
           ) : (
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Permission</TableHead>
-                  {(roles ?? []).map((r) => (
-                    <TableHead key={r.id} className="text-center">
-                      <span className="capitalize">{r.name}</span>
-                      {r.is_system && <Badge variant="outline" className="ml-1.5">system</Badge>}
-                    </TableHead>
-                  ))}
+                  <TableHead>Role</TableHead>
+                  <TableHead>Description</TableHead>
+                  <TableHead>Permissions</TableHead>
+                  <TableHead className="w-24 text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {Object.entries(groups).map(([group, perms]) => (
-                  <Fragment key={group}>
-                    <TableRow className="bg-muted/50 hover:bg-muted/50">
-                      <TableCell colSpan={(roles?.length ?? 0) + 1} className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                        {group}
-                      </TableCell>
-                    </TableRow>
-                    {perms.map((p) => (
-                      <TableRow key={p}>
-                        <TableCell>
-                          {PERMISSION_META[p].label}
-                          <div className="font-mono text-xs text-muted-foreground">{p}</div>
-                        </TableCell>
-                        {(roles ?? []).map((r) => {
-                          // Lock the built-in admin role so the workspace can't be locked out.
-                          const locked = r.name === "admin" && r.is_system
-                          return (
-                            <TableCell key={r.id} className="text-center">
-                              {locked ? (
-                                <Lock className="mx-auto size-3.5 text-muted-foreground" />
-                              ) : (
-                                <Checkbox
-                                  className="mx-auto"
-                                  disabled={!canEdit || saving}
-                                  checked={r.permissions.includes(p)}
-                                  onCheckedChange={(v) => toggle(r, p, v === true)}
-                                  aria-label={`${r.name}: ${PERMISSION_META[p].label}`}
-                                />
-                              )}
-                            </TableCell>
-                          )
-                        })}
-                      </TableRow>
-                    ))}
-                  </Fragment>
+                {(roles ?? []).map((r) => (
+                  <TableRow key={r.id} className="cursor-pointer" onClick={() => navigate(`/roles/${r.id}`)}>
+                    <TableCell className="font-medium">
+                      <span className="capitalize">{r.name}</span>
+                      {r.is_system && (
+                        <Badge variant="outline" className="ml-2">
+                          system
+                        </Badge>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">{r.description}</TableCell>
+                    <TableCell>
+                      <Badge variant="secondary">
+                        {r.permissions.length} of {ALL_PERMISSIONS.length}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        aria-label={`Edit ${r.name}`}
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          navigate(`/roles/${r.id}`)
+                        }}
+                      >
+                        <Pencil /> {can(PERMISSIONS.USER_CREATE) ? "Edit" : "View"}
+                      </Button>
+                    </TableCell>
+                  </TableRow>
                 ))}
               </TableBody>
             </Table>
