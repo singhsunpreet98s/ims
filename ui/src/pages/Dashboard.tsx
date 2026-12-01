@@ -33,9 +33,9 @@ export default function Dashboard() {
     const list = products.data ?? []
     return {
       count: list.length,
-      units: list.reduce((s, p) => s + p.quantity, 0),
-      value: list.reduce((s, p) => s + p.quantity * p.unit_price, 0),
-      low: list.filter((p) => p.quantity <= p.reorder_level).sort((a, b) => a.quantity - b.quantity),
+      units: list.reduce((s, p) => s + p.total_quantity, 0),
+      value: list.reduce((s, p) => s + p.total_quantity * p.unit_price, 0),
+      low: list.filter((p) => p.total_quantity <= p.reorder_level).sort((a, b) => a.total_quantity - b.total_quantity),
     }
   }, [products.data])
 
@@ -116,11 +116,11 @@ export default function Dashboard() {
                   </TableHeader>
                   <TableBody>
                     {stats.low.slice(0, 6).map((p) => {
-                      const s = stockStatus(p)
+                      const s = stockStatus(p.total_quantity, p.reorder_level)
                       return (
                         <TableRow key={p.id}>
                           <TableCell className="font-medium">{p.name}</TableCell>
-                          <TableCell className="text-right">{p.quantity}</TableCell>
+                          <TableCell className="text-right">{p.total_quantity}</TableCell>
                           <TableCell>
                             <Badge variant={s.variant}>{s.label}</Badge>
                           </TableCell>
@@ -145,6 +145,7 @@ export default function Dashboard() {
               <TableHeader>
                 <TableRow>
                   <TableHead>Product</TableHead>
+                  <TableHead>Warehouse</TableHead>
                   <TableHead>Type</TableHead>
                   <TableHead className="text-right">Qty</TableHead>
                   <TableHead>By</TableHead>
@@ -155,6 +156,7 @@ export default function Dashboard() {
                 {(movements.data ?? []).slice(0, 8).map((m) => (
                   <TableRow key={m.id}>
                     <TableCell className="font-medium">{m.product_name}</TableCell>
+                    <TableCell>{m.warehouse_name}</TableCell>
                     <TableCell>
                       <span className="inline-flex items-center gap-1 text-sm">
                         {m.type === "in" ? <ArrowDownToLine className="size-3.5 text-emerald-600" /> : <ArrowUpFromLine className="size-3.5 text-red-600" />}

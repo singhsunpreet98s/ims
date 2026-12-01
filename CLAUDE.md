@@ -27,17 +27,42 @@ Frontend (`ui/`): `npm run dev` (http://localhost:5173), `npm run build` (typech
 
 - Path alias `@/` → `ui/src/`.
 - shadcn style is **base-nova (Base UI, not Radix)**: use the `render={...}` prop instead of `asChild`; `Select` takes an `items` prop so `SelectValue` shows labels. Add components with `npx shadcn@latest add <name>`; avoid hand-editing `src/components/ui/*`.
-- All HTTP goes through RTK Query: endpoints live in `src/store/apiSlice.ts` (hooks like `useGetProductsQuery`); pages never call `fetch`. Use `.unwrap()` in try/catch and `errMsg(err)` (src/components/shared.tsx) to show backend `{error:{message}}` text. Mutations invalidate tags (`Product`, `Movement`, `Role`, `User`).
+- All HTTP goes through RTK Query: endpoints live in `src/store/apiSlice.ts` (hooks like `useGetProductsQuery`); pages never call `fetch`. Use `.unwrap()` in try/catch and `errMsg(err)` (src/components/shared.tsx) to show backend `{error:{message}}` text. Mutations invalidate tags (`Product`, `Inventory`, `Movement`, `Warehouse`, `Role`, `User`).
 - Auth: token lives in the Redux `auth` slice (`src/store/authSlice.ts`, persisted to `localStorage["ims.token"]`). **Always use the `useAuth()` hook** (`src/hooks/useAuth.ts`) for `user`, `role`, `loading`, `login`, `logout`, `can(perm)`; `<RequirePermission>` guards routes. Any 401 on an authenticated call clears the token.
 - Env: `VITE_API_URL` (default `http://localhost:8000/api/v1`).
 
+
+## Domain model
+
+- **Warehouse** — a stock location (`warehouses`).
+- **Product** — catalogue entry only (sku, name, category, unit_price, reorder_level). It holds no stock.
+- **Inventory** — on-hand `quantity` of one product in one warehouse (`inventory`, unique per product+warehouse). A product's total is the sum across warehouses; `reorder_level` is compared against that total.
+- **StockMovement** — append-only ledger (`stock_movements`): product, warehouse, user, `in`/`out`, quantity, note.
+
+Flow: create warehouses -> create products -> add stock into a warehouse (first add creates the inventory row) -> remove stock as it ships.
+
 ## Backend integration
 
-The UI talks to the real backend only (mock mode was removed). Backend endpoints that exist: `/auth/login` (email+password as **query params**), `/auth/me`, `/auth/register`, `/user/roles` (GET/POST), `/user/roles/{id}/permissions` (PUT).
+The UI talks to the real backend only. Routes (all under `/api/v1`; required permission in the right column):
 
-**Not built yet** (the UI already expects them; marked `TODO(backend)` in `ui/src/store/apiSlice.ts`):
-- `GET /user` — list users
-- `GET/POST /products` — UI product shape is `sku, name, category, unit_price, quantity, reorder_level` (the current `Product` model only has `name` + `warehouse_id`)
-- `GET/POST /inventory/movements` — POST `{product_id, type: "in"|"out", quantity, note}` returns the updated product; GET returns `{id, product_id, product_name, type, quantity, note, user_name, created_at}`
-- `/auth/me` should ideally return the role's permissions (the UI currently derives them from `GET /user/roles`, which has no permission check today).
-- CORS is `*`; tighten for production.
+| Route | Permission |
+|---|---|
+| `POST /auth/login` (email + password as **query params**), `GET /auth/me` | public / any signed-in user |
+| `GET /user`, `POST /user` | `user.read` / `user.create` |
+| `GET /user/roles` | none (currently unauthenticated) |
+| `POST /user/roles`, `PUT /user/roles/{id}/permissions` | `user.create` |
+| `GET /warehouses`, `GET /warehouses/{id}` (with `sku_count`, `total_units`) | `warehouse.read` |
+| `POST /warehouses` | `warehouse.create` |
+| `GET /products`, `GET /products/{id}` (with `total_quantity`) | `product.read` |
+| `POST /products` (no stock), `PATCH /products/{id}` | `product.create` |
+| `GET /inventory?warehouse_id=&product_id=` (product x warehouse rows) | `inventory_read` |
+| `GET /inventory/movements?product_id=&warehouse_id=&limit=` | `inventory_read` |
+| `POST /inventory/movements` `{product_id, warehouse_id, type: "in"/"out", quantity, note}` returns the updated inventory row | `inventory.create` |
+
+Layering: endpoint -> service -> repository (`app/api/v1/endpoints`, `app/services`, `app/repositories`). Permissions are enforced with `Requires(Permission.X)` params.
+
+Stock changes lock the **product** row (`SELECT ... FOR UPDATE`, which also serialises first-time inventory-row creation), then update `inventory` and insert a `stock_movements` row in one transaction. "out" beyond that warehouse's on-hand returns 409. `inventory.quantity` must only change via `InventoryService.move_stock`.
+
+Migrations: `uv run alembic upgrade head`. `b7c1e9a4d2f0` adds products and stock_movements; `c4d8f2a61b93` adds warehouses and inventory, moves any existing `products.quantity` into a default "Main Warehouse", and grants the new warehouse permissions to the system roles.
+
+Known gaps: `POST /auth/register` is open and accepts any `role_id` (privilege escalation; lock down or remove); `GET /user/roles` is unauthenticated; `/auth/me` does not return permissions (UI derives them from `GET /user/roles`); CORS is `*`; there is no warehouse-to-warehouse transfer or warehouse edit/delete yet; `categories` / `product_variants` model files are unused and unmapped.

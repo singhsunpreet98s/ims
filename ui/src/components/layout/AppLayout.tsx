@@ -1,6 +1,6 @@
 import { Link, NavLink, Navigate, Outlet, useLocation } from "react-router-dom"
 import { useTheme } from "next-themes"
-import { Boxes, LayoutDashboard, LogOut, Moon, Package, ShieldCheck, Sun, Users, Warehouse } from "lucide-react"
+import { Boxes, Building2, LayoutDashboard, LogOut, Moon, Package, ShieldCheck, Sun, Users, Warehouse } from "lucide-react"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import {
@@ -33,6 +33,7 @@ import { PERMISSIONS, type Permission } from "@/lib/permissions"
 const NAV: { to: string; label: string; icon: typeof Package; perm?: Permission }[] = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard },
   { to: "/products", label: "Products", icon: Package, perm: PERMISSIONS.PRODUCT_READ },
+  { to: "/warehouses", label: "Warehouses", icon: Building2, perm: PERMISSIONS.WAREHOUSE_READ },
   { to: "/inventory", label: "Inventory", icon: Warehouse, perm: PERMISSIONS.INVENTORY_READ },
   { to: "/users", label: "Users", icon: Users, perm: PERMISSIONS.USER_READ },
   { to: "/roles", label: "Roles & Permissions", icon: ShieldCheck, perm: PERMISSIONS.USER_READ },

@@ -8,6 +8,7 @@ import Login from "@/pages/Login"
 import Products from "@/pages/Products"
 import Roles from "@/pages/Roles"
 import Users from "@/pages/Users"
+import Warehouses from "@/pages/Warehouses"
 
 export default function App() {
   return (
@@ -17,7 +18,8 @@ export default function App() {
         <Route index element={<Dashboard />} />
         <Route path="products" element={<RequirePermission perm={PERMISSIONS.PRODUCT_READ}><Products /></RequirePermission>} />
         <Route path="inventory" element={<RequirePermission perm={PERMISSIONS.INVENTORY_READ}><Inventory /></RequirePermission>} />
-        <Route path="users" element={<RequirePermission perm={PERMISSIONS.USER_READ}><Users /></RequirePermission>} />
+        <Route path="warehouses" element={<RequirePermission perm={PERMISSIONS.WAREHOUSE_READ}><Warehouses /></RequirePermission>} />
+        <Route path="users"element={<RequirePermission perm={PERMISSIONS.USER_READ}><Users /></RequirePermission>} />
         <Route path="roles" element={<RequirePermission perm={PERMISSIONS.USER_READ}><Roles /></RequirePermission>} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

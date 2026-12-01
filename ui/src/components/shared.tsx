@@ -58,8 +58,8 @@ export function errMsg(e: unknown): string {
   return "Something went wrong"
 }
 
-export function stockStatus(p: { quantity: number; reorder_level: number }) {
-  if (p.quantity === 0) return { label: "Out of stock", variant: "destructive" as const }
-  if (p.quantity <= p.reorder_level) return { label: "Low stock", variant: "secondary" as const }
+export function stockStatus(quantity: number, reorderLevel: number) {
+  if (quantity === 0) return { label: "Out of stock", variant: "destructive" as const }
+  if (quantity <= reorderLevel) return { label: "Low stock", variant: "secondary" as const }
   return { label: "In stock", variant: "outline" as const }
 }

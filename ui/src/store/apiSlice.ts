@@ -1,6 +1,18 @@
 import { createApi, fetchBaseQuery, type BaseQueryFn, type FetchArgs, type FetchBaseQueryError } from "@reduxjs/toolkit/query/react"
 import type { Permission } from "@/lib/permissions"
-import type { LoginResult, NewProduct, NewUser, Product, Role, StockMovement, User } from "@/api/types"
+import type {
+  InventoryItem,
+  LoginResult,
+  NewMovement,
+  NewProduct,
+  NewUser,
+  NewWarehouse,
+  Product,
+  Role,
+  StockMovement,
+  User,
+  Warehouse,
+} from "@/api/types"
 import { clearToken } from "./authSlice"
 
 const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000/api/v1"
@@ -29,14 +41,11 @@ const normRole = (r: RawRole): Role => ({
   permissions: (r.permissions ?? []).map((p) => (typeof p === "string" ? p : p.permission)) as Permission[],
 })
 
-/**
- * Backend endpoints that exist today: /auth/login, /auth/me, /auth/register, /user/roles, /user/roles/{id}/permissions.
- * Those marked TODO(backend) are the contract the UI expects but the API doesn't expose yet.
- */
+/** Endpoints map 1:1 to the FastAPI routes under /api/v1 (OpenAPI docs at /api/v1/docs). */
 export const api = createApi({
   reducerPath: "api",
   baseQuery,
-  tagTypes: ["Me", "Role", "User", "Product", "Movement"],
+  tagTypes: ["Me", "Role", "User", "Warehouse", "Product", "Inventory", "Movement"],
   endpoints: (b) => ({
     // login takes query params, not a JSON body
     login: b.mutation<LoginResult, { email: string; password: string }>({
@@ -62,27 +71,36 @@ export const api = createApi({
       invalidatesTags: ["Role"],
     }),
 
-    // TODO(backend): GET /user
     getUsers: b.query<User[], void>({ query: () => "/user", providesTags: ["User"] }),
-    // existing register endpoint; response token is ignored so the admin stays signed in
     createUser: b.mutation<User, NewUser>({
-      query: (body) => ({ url: "/auth/register", method: "POST", body }),
-      transformResponse: (res: { user: User }) => res.user,
+      query: (body) => ({ url: "/user", method: "POST", body }),
       invalidatesTags: ["User"],
     }),
 
-    // TODO(backend): GET/POST /products
+    // GET/POST /warehouses
+    getWarehouses: b.query<Warehouse[], void>({ query: () => "/warehouses", providesTags: ["Warehouse"] }),
+    createWarehouse: b.mutation<Warehouse, NewWarehouse>({
+      query: (body) => ({ url: "/warehouses", method: "POST", body }),
+      invalidatesTags: ["Warehouse"],
+    }),
+
+    // GET/POST /products, PATCH /products/{id}. total_quantity is summed across warehouses.
     getProducts: b.query<Product[], void>({ query: () => "/products", providesTags: ["Product"] }),
     createProduct: b.mutation<Product, NewProduct>({
       query: (body) => ({ url: "/products", method: "POST", body }),
-      invalidatesTags: ["Product", "Movement"],
+      invalidatesTags: ["Product"],
+    }),
+    updateProduct: b.mutation<Product, { id: number } & Partial<NewProduct>>({
+      query: ({ id, ...body }) => ({ url: `/products/${id}`, method: "PATCH", body }),
+      invalidatesTags: ["Product", "Inventory"],
     }),
 
-    // TODO(backend): GET/POST /inventory/movements
+    // GET /inventory (product x warehouse), GET/POST /inventory/movements
+    getInventory: b.query<InventoryItem[], void>({ query: () => "/inventory", providesTags: ["Inventory"] }),
     getMovements: b.query<StockMovement[], void>({ query: () => "/inventory/movements", providesTags: ["Movement"] }),
-    moveStock: b.mutation<Product, { product_id: number; type: "in" | "out"; quantity: number; note: string }>({
+    moveStock: b.mutation<InventoryItem, NewMovement>({
       query: (body) => ({ url: "/inventory/movements", method: "POST", body }),
-      invalidatesTags: ["Product", "Movement"],
+      invalidatesTags: ["Product", "Inventory", "Movement", "Warehouse"],
     }),
   }),
 })
@@ -95,8 +113,12 @@ export const {
   useSetRolePermissionsMutation,
   useGetUsersQuery,
   useCreateUserMutation,
+  useGetWarehousesQuery,
+  useCreateWarehouseMutation,
   useGetProductsQuery,
   useCreateProductMutation,
+  useUpdateProductMutation,
+  useGetInventoryQuery,
   useGetMovementsQuery,
   useMoveStockMutation,
 } = api
